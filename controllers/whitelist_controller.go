@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func CreateEntry(c *gin.Context) {
@@ -29,7 +30,15 @@ func CreateEntry(c *gin.Context) {
 
 	_, err := config.WhitelistCollection.InsertOne(ctx, user)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save record. Check for duplicate MSISDN."})
+		// Check if MongoDB rejected it because of the Unique Index constraint
+		if mongo.IsDuplicateKeyError(err) {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "This MSISDN is already whitelisted in our system.",
+			})
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save record."})
 		return
 	}
 
